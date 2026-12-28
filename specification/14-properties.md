@@ -4,6 +4,8 @@ A property exposes a value through a getter and an optional setter. Read
 and assign it using member syntax. Accessors can run code, allocate or throw.
 A getter-only property can still return a reference to a mutable object.
 
+See [indexers](14a-indexers.md) for properties with index parameters.
+
 ## Automatic properties
 
 ```text
@@ -216,4 +218,4 @@ default directly. The same syntax supports an implemented setter.
 
 ---
 
-[Specification](00-language-design.md) · Previous [13. Interfaces](13-interfaces.md) · Next [15. Initialization](15-initialization.md)
+[Specification](00-language-design.md) · Previous [13. Interfaces](13-interfaces.md) · Next [14a. Indexers](14a-indexers.md)

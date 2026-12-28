@@ -17,17 +17,19 @@ access to the other's declarations. Importing one does not import the other.
 File paths do not determine module names.
 
 Files with the same module name share declarations regardless of file order.
-Duplicate type names, constant names and callable signatures are errors.
+Except for the Core [`Type` family](05b-type-expressions.md#identity-and-metadata),
+reject duplicate type or binding names and duplicate callable signatures.
 Source and native modules share one set of module names. A type's identity
 includes its full module name.
 
-Top-level declarations include types, free functions and constants. Use
-static fields for shared mutable state. Mutable module globals, executable
-statements at module scope, nested types and partial types are excluded.
+Top-level declarations include types, free functions, constants and
+[module variables](16-static-members.md#module-variables) declared with
+`let` or `var`. Standalone executable statements at module scope, nested
+types and partial types are excluded.
 
 ## Imports
 
-A plain import makes all public top-level types, functions and constants
+A plain import makes all public top-level types, functions, constants and variables
 available by their short names. You can also qualify them with the full
 module name. For example, assume `Math` declares `public fn sqrt(value: double): double`.
 
@@ -50,7 +52,9 @@ Importing a type does not bring its members into scope. Use `Color.Red`
 for an enum member, for example. `import System.IO;` does not create an
 `IO` alias. Use the full name or declare an alias explicitly.
 
-Imports apply only to the file that declares them. They are neither
+Source imports apply only to the file that declares them.
+[Automatic imports](26-library-boundary.md#automatic-imports) can supply
+additional plain imports per file. They are neither
 transitive nor re-exported. If a public signature mentions another module's
 public type, callers need their own import to name that type.
 
@@ -113,7 +117,7 @@ can disambiguate a module path from member access.
 
 ## Visibility
 
-Top-level types, free functions and constants belong to their module by
+Top-level types, free functions, constants and variables belong to their module by
 default. Every file in that module can use them. Write `public` to make
 them available to importing modules. Explicit `internal` has the same
 effect as omitting the modifier at the top level.
@@ -123,6 +127,7 @@ effect as omitting the modifier at the top level.
 | Top-level type | `internal` | `public`, `internal` |
 | Free function | `internal` | `public`, `internal` |
 | Top-level constant | `internal` | `public`, `internal` |
+| Module `let` or `var` | `internal` | `public`, `internal` |
 | Struct member | `public` | `public`, `internal`, `private` |
 | Class member | `private` | `public`, `internal`, `private`, `protected` |
 | Interface requirement or constant | `public` | `public` |
@@ -172,17 +177,22 @@ be public. A template uses its definition's access rights, never privileges from
 the instantiation site.
 
 The fixed Core prelude supplies [built-in types](05-types-and-values.md), Exception and
-required runtime failure types, and the five [iteration and cleanup interfaces](24-iteration-and-cleanup-protocols.md).
+required runtime failure types, the [Core metadata types](26-library-boundary.md#minimal-core),
+and the five [iteration and cleanup interfaces](24-iteration-and-cleanup-protocols.md).
 These identities cannot be shadowed. Core is a reserved module identity;
 `import Core;` enables qualified access to the same API. Other library types,
-including `List<T>` and `Map<K, V>`, require explicit imports.
+including `List<T>` and `Map<K, V>`, require an explicit or configured
+import of their module. See [optional standard modules](26-library-boundary.md#optional-standard-modules)
+and [native modules](26-library-boundary.md#native-modules).
 
-Importing alone executes no user code. There is no separate source module
-initializer in this subset; static state follows type initialization.
+Imports establish initialization dependencies. Resolving an import executes
+no user code. Import aliases always refer to the same module storage within
+an execution instance.
 
 ## Program startup
 
-A standalone program starts by calling `main` in its root module.
+After [module initialization](16-static-members.md#compiler-generated-module-initializers),
+a standalone program calls `main` in its root module.
 
 ```text
 module Application;
@@ -195,8 +205,10 @@ function named `main`. It can appear in any file in that module and needs
 no `public` modifier. Methods, imports and overloads with parameters do
 not participate in startup, even if every parameter has a default.
 
-Omitting the [return type](18-functions-and-calls.md) means `void`.
-A program can also return a value by declaring a result type explicitly.
+A variadic `main` also has a parameter and cannot serve as the entry point.
+The usual [return type rules](18-functions-and-calls.md#function-bodies-and-return-types)
+apply. A block with no annotation returns `void`. The expression form
+`fn main() => 0;` infers `int` and is equivalent to the following declaration.
 
 ```text
 fn main(): int {
@@ -214,12 +226,13 @@ modules need no `main`. Importing a module never calls its `main`.
 2. Check declarations, visibility, signatures and types across the graph.
 3. Compile the source modules and required generic specializations. Native
    modules supply registered declarations and bindings.
-4. Link and validate the whole program before calling `main` or an export.
-   Any failure prevents execution.
+4. Link and validate the whole program without executing guest code.
+5. For each execution instance, run the generated initializers
+   [in dependency order](16-static-members.md#ordering-and-access).
+   Only successful initialization permits entry or exported calls.
 
 Modules retain their names, visibility and output boundaries. Building and
-loading a program never runs user code. Static initialization occurs on first
-use.
+loading a program never runs user code.
 
 ---
 

@@ -2,7 +2,7 @@
 
 This document proposes APIs for exceptions, comparisons, strings and collections.
 The [language specification](../specification/00-language-design.md) defines the rules for
-`foreach`, `using` and exception handling.
+`for ... in`, `using` and exception handling.
 
 ## Contents
 
@@ -16,15 +16,28 @@ The [language specification](../specification/00-language-design.md) defines the
 
 ## Scope and integration gaps
 
-Examples assume the relevant imports. `Account` has a parameterless constructor
+The [library boundary](../specification/26-library-boundary.md) fixes the
+minimal Core and permits optional standard modules. The following grouping
+is proposed. Examples assume the relevant explicit or automatic imports.
+
+| Module | Candidate APIs |
+| --- | --- |
+| `Std.Collections` | `List`, `Map`, `Set`, `Stack`, `Queue`, `Pair` and comparison interfaces |
+| `Std.Math` | Numeric functions and constants |
+| `Std.Text` | Text builders and encoding |
+| `Std.IO` | Files, directories and streams |
+| `Std.Time` | Clocks and durations |
+| `Std.Random` | Random number generators |
+
+In the examples, `Account` has a parameterless constructor
 and a public `debit(amount: int)` method.
 
 `List` and `Map` use ordinary generic types and iteration interfaces.
 Each collection defines its ordering, storage, growth and mutation rules.
-Three questions affect the API.
+Three contracts affect the API.
 
-- **Indexing.** Arrays and strings have language-defined indexing. The bracket
-  examples below require a general indexer contract or equivalent methods.
+- **Indexing.** Arrays and strings have built-in indexing. Lists and maps
+  declare [indexed properties](../specification/14a-indexers.md).
 - **Comparison.** Hash keys need consistent equality and hashing. The proposed
   interfaces require no automatic struct equality or conversion to `object`.
 - **Construction.** Constructors validate arguments at runtime, even for
@@ -49,33 +62,24 @@ apply independently of these library proposals.
 
 ## Exception API
 
-The source language requires a Core Exception identity for typed throw/catch and
-the [failure categories](../specification/23-exceptions.md) needed by its operations.
-The following object API and hierarchy are library/core API proposals.
+The [base exception contract](../specification/23-exceptions.md#exception-details)
+defines `Exception` and its members. The hierarchy below proposes how
+library exceptions relate to the required guest failure categories.
 
 ### Base API
 
-| Member | Proposed contract |
+| Member | Contract |
 | --- | --- |
-| constructor(message: string) | One public message constructor; no optional/overloaded constructors initially |
-| message: string | Public getter-only non-null text, set at construction |
-| stackTrace: string | Public getter-only diagnostic text, empty before first throw |
+| `constructor(message: string, innerException: Exception? = null)` | Public constructor with an optional cause |
+| `message: string` | Read-only text, possibly empty |
+| `innerException: Exception?` | Read-only reference to the supplied cause |
+| `stackTrace: string` | Read-only diagnostic text, empty before the first throw |
+| `virtual fn toString(): string` | Returns the message by default |
 
-Exception is concrete and inheritable. User exceptions derive normally; built-in
-subclasses explicitly provide the message constructor because constructors are not
-inherited. Empty messages are allowed; null messages violate the non-null contract.
-Catch by type rather than parsing exact message text.
-
-Capture trace on throw, not allocation. Bare rethrow preserves the original trace;
-throw expression starts a new throw-site trace. Phenix code cannot assign the trace.
-Include module/callable/source locations when available, but do not freeze textual
-formatting as an API compatibility contract. Host tooling should retain structured
-frames separately.
-
-Core Exception represents a guest failure. Native APIs must
-translate intended recoverable failures deliberately. Internal VM invariants,
-invalid module images, fatal host failures, and exhausted host memory/stack do not
-become catchable Phenix exceptions automatically.
+Each proposed built-in subclass declares the same constructor and forwards
+both arguments to its base. Constructors are never inherited. Match failures
+by type. Host tools should preserve structured frames separately from the
+display text and follow the [guest and host boundary](../specification/23-exceptions.md#guest-exceptions-and-host-controls).
 
 ### Hierarchy
 
@@ -100,18 +104,15 @@ Exception
 NotSupportedException describes an operation outside an API's supported contract.
 Their prelude/export placement need not match core language-mandated failures.
 
-Defer innerException, rich per-type fields, constructor overloads, arbitrary data
-maps, serialization, persistent error codes, and trace mutation. Nullable
-syntax could express Exception? later, but its availability does not approve an
-inner-exception API now. Cleanup still follows finally replacement rules, not
-automatic aggregation.
+Defer rich per-type fields, additional constructors, arbitrary data maps,
+serialization, persistent error codes and trace mutation. Cleanup failures
+follow [finally replacement rules](../specification/23-exceptions.md#unwinding-and-finally).
 
 ## Equality and comparison
 
-These are ordinary public core-library interfaces, not compiler operator hooks.
-Their implicit-prelude membership has not been chosen; an explicit Core import
-can be required. The example below uses qualified Core names rather than assuming
-implicit imports. Existing == and relational operator semantics stay unchanged.
+The proposed comparison interfaces belong to `Std.Collections`.
+They are ordinary library declarations outside the Core prelude.
+They do not change `==` or relational operator semantics.
 
 ### Intrinsic contracts
 
@@ -138,9 +139,9 @@ does not silently accept null.
 ```text
 module Example;
 
-import Core;
+import Std.Collections as C;
 
-class AccountId implements Core.Equatable<AccountId>, Core.Comparable<AccountId> {
+class AccountId implements C.Equatable<AccountId>, C.Comparable<AccountId> {
   public property value: int { get; }
 
   public constructor(value: int) {
@@ -272,13 +273,21 @@ let accounts = new Map<string, Account>();
 accounts["primary"] = new Account();
 accounts.add("secondary", new Account());
 
-foreach (key => account in accounts) {
+for key => account in accounts {
   account.debit(10);
 }
 ```
 
-Bracket operations depend on resolving the indexer gap above. They are not an
-exception to the separation between language protocols and library types.
+`Map<K, V>` exposes a public [indexer](../specification/14a-indexers.md)
+with signature `property [key: K]: V` and both a getter and a setter.
+
+[Map literals](../specification/08a-map-literals.md) construct a map using
+the same insertion rules as `add`. They can initialize module variables,
+static fields and local bindings without requiring an indexer.
+
+```text
+let prices: Map<string, int> = { "sword": 100, "shield": 200 };
+```
 
 ### Keys and values
 
@@ -309,22 +318,23 @@ exception to the separation between language protocols and library types.
 
 Use ordinary argument/store conversions. Nullable stored null differs from absence.
 Compound index assignment first reads and therefore fails on an absent key.
-Evaluate receiver/key/value once under the language's eventual indexer rules.
+Evaluate receiver/key/value once under the [indexer evaluation rules](../specification/14a-indexers.md#selection-and-evaluation).
 A struct lookup returns a copy. Field writes and mutating calls on the result
 are errors. Modify a local copy and assign it back.
 
 Defer tryGetValue while output/tuple/lookup-result APIs remain undecided, plus
-literals, initializers, views, capacity tuning, and custom comparer constructors.
+general object initializers, views, capacity tuning, and custom comparer constructors.
 Count beyond int raises OverflowException; real memory exhaustion is a host failure.
 
 ### Map iteration
 
-Implement `KeyedEnumerable<K, V>`, which extends `Enumerable<V>`. Cursors implement the
-Core cleanup protocol; in-memory disposal may simply invalidate a cursor.
+Implement `KeyedIterable<K, V>`, which extends `Iterable<V>`. Provide
+`keyedIterator(): KeyedIterator<K, V>` and inherit the default `iterator()`
+for values. In-memory iterators can inherit the [empty disposal method](../specification/24-iteration-and-cleanup-protocols.md#core-interfaces).
 
 Propose insertion-order traversal. Replacement preserves position; removal/re-add
 puts the key last. Ordinal is traversal position, not the key's numeric value.
-Value-only foreach yields V rather than a hidden pair type.
+Value-only iteration yields V.
 
 Fail fast with InvalidOperationException before the next iteration after insertion,
 replacement even with the same value, successful removal, or nonempty clear.
@@ -345,7 +355,7 @@ values.add(10);
 values.add(20);
 values[0] += 5;
 
-foreach (i, value in values) {
+for i, value in values {
   // i is the position; value is a copied int.
 }
 ```
@@ -366,6 +376,9 @@ foreach (i, value in values) {
 
 ### List API
 
+`List<T>` exposes a public [indexer](../specification/14a-indexers.md)
+with signature `property [index: int]: T` and both a getter and a setter.
+
 | Operation | Proposed behavior |
 | --- | --- |
 | list.count | Read-only int initialized-entry count |
@@ -384,14 +397,16 @@ Indices are int and otherwise require 0 <= index < count. Invalid index operatio
 do not mutate the list. Growth beyond int count raises OverflowException.
 The `toArray` method makes a shallow copy.
 
-Bracket syntax remains conditional on a general indexer design. Equality search
+Equality search
 needs a defined built-in/default adapter or a future explicit comparer overload.
 Arbitrary struct list storage/iteration works without automatic structural search.
 Same-type list == uses normal class identity.
 
 ### List iteration
 
-Implement `KeyedEnumerable<int, T>`, which extends `Enumerable<T>`. Keys/ordinals are
+Implement `KeyedIterable<int, T>`, which extends `Iterable<T>`. Provide
+`keyedIterator(): KeyedIterator<int, T>` and inherit the value factory.
+Keys/ordinals are
 zero-based positions, shifting after insert/remove rather than stable IDs.
 Visit entries in index order with fresh per-iteration bindings.
 
@@ -403,9 +418,9 @@ Break and finally follow the Core protocol.
 Use an intentional indexed for loop or toArray snapshot when changing membership
 during traversal. For reevaluates written count/index expressions; no implicit snapshot.
 
-Defer List-targeted literals, range APIs, sorting, capacity inspection/tuning,
-spans/slices, concurrency, and automatic collection conversions. Array literals
-continue to infer arrays. The `fromArray` API, comparer-aware search, and sorting signatures
+Defer List-targeted literals, range library APIs, sorting, capacity inspection/tuning,
+spans/slices, concurrency, and automatic collection conversions. Default collection inference
+remains [open](../specification/28-open-decisions.md). The `fromArray` API, comparer-aware search, and sorting signatures
 need their own API decisions.
 
 ## Other library areas

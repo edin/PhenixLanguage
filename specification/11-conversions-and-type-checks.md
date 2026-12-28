@@ -145,6 +145,9 @@ Use a binding as the whole condition or as a term of an `&&` chain.
 Bindings under `!` or `||` are rejected. Ordinary [scope and shadowing
 rules](04-variables-and-scope.md#scope) apply.
 
+[Switch type bindings](22-control-flow.md#constants-and-type-bindings)
+use the same compatibility test and bind the value in the matching case.
+
 ## Variant conversions
 
 A supported value converts implicitly to `variant` with its original type.

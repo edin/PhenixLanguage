@@ -51,6 +51,8 @@ let description = status.description;  // "Success"
 
 The arguments describe a fixed member at declaration time. They must be
 [compile-time constants](17-constants.md) assignable to the declared types.
+A [constant enum value](17-constants.md#enum-metadata) exposes its name,
+ordinal and metadata at compile time.
 Calling `HttpStatus(200, "Success")` cannot create another member.
 
 Metadata follows the usual [named and default argument rules](18-functions-and-calls.md#named-and-default-arguments).
@@ -102,9 +104,11 @@ remain distinct even when all metadata values match. Comparing an enum
 with an integer or another enum type is a compile-time error.
 
 A [switch](22-control-flow.md#switch) matches by member identity.
+[Switch expressions](22-control-flow.md#switch-expressions) must cover
+every member or provide a default.
 Arithmetic, ordering and bitwise operations are unavailable on enum values.
 [Interpolation](21-interpolation-and-formatting.md) uses the member name
-by default and the ordinal for decimal or hexadecimal formats.
+by default and the ordinal for decimal, hexadecimal or binary formats.
 
 ---
 

@@ -16,6 +16,9 @@ Each literal creates a fresh array, including an empty literal.
 
 ## Literals and inference
 
+This draft keeps `T[]` as the provisional result of a uniform array literal.
+The [default collection type](28-open-decisions.md) remains open.
+
 An expected array type supplies the element type. Each element must be
 assignable to that type. Without an expected type, all elements must
 independently infer the same type. Evaluate each element once, from left
@@ -64,12 +67,12 @@ An invalid index raises `IndexOutOfRangeException`.
 
 ```text
 let scores = [10, 20, 30];
-foreach (i, score in scores) {
+for i, score in scores {
     scores[i] = score + 1;
 }
 ```
 
-[`foreach`](22-control-flow.md) visits indices in increasing order. The key
+[`for ... in`](22-control-flow.md) visits indices in increasing order. The key
 and ordinal both equal the index. Each iteration reads the current element,
 so a write to a later index is visible when the loop reaches it.
 
@@ -116,4 +119,4 @@ to the [standard library proposal](../proposals/standard-library-design.md).
 
 ---
 
-[Specification](00-language-design.md) · Previous [07. Enums](07-enums.md) · Next [09. Strings](09-strings.md)
+[Specification](00-language-design.md) · Previous [07. Enums](07-enums.md) · Next [08a. Map literals](08a-map-literals.md)

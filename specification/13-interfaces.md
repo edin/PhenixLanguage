@@ -85,6 +85,9 @@ leave requirements for its subclasses. Ordinary [visibility](03-modules-imports-
 
 ## Properties and fields
 
+[Indexed properties](14a-indexers.md) require matching index parameters.
+Only named property requirements can be satisfied by fields.
+
 A bodyless interface property specifies the required accessors.
 A public instance field or property of the same name and exact type can
 satisfy it. This includes inherited members and fields declared by
@@ -141,7 +144,15 @@ interface Source<T> extends Readable<T>, Named {
 ```
 
 A `Source<string>` can be used as a `Readable<string>` or a `Named`.
-Structs cannot implement interfaces in this version.
+Struct conformance and [borrowed interface references](../proposals/borrowed-interfaces.md)
+are proposed separately. The current draft permits only classes to
+implement interfaces.
+
+A derived interface may supply a default body for an inherited bodyless
+method with the exact same signature and result. This fulfills the inherited
+requirement through both interfaces. For example, [`Iterator<T>`](24-iteration-and-cleanup-protocols.md#core-interfaces)
+supplies `Disposable.dispose()`. Independent declarations still follow the
+conflict rules below.
 
 ## Conflict resolution
 

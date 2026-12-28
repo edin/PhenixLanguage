@@ -46,7 +46,14 @@ constructors declared in the type body and
 
 In an expression, parse a name or member followed by `<...>` as a generic
 call when the brackets contain a complete, nonempty list of types and
-the next token is `(`. Otherwise parse the operators normally. This rule
+the next token is `(`. Recognize the same type argument list before
+`.` or `::` for qualified access and before `;`, `,`, `)`, `]`, `}`
+or end of input for standalone references. Resolve the name to distinguish
+a [type expression](05b-type-expressions.md), a specialized
+[function reference](19-function-values-and-lambdas.md#function-references)
+or a [method reference](19a-member-references.md#resolution). For other expression
+positions, group the reference as `(identity<int>)`. Otherwise parse
+the operators normally. Recognition of the angle brackets
 uses syntax alone and ignores whitespace. Nested type arguments may close
 with `>>`. In an ambiguous expression, parenthesize the comparison to make
 it explicit.
@@ -61,7 +68,10 @@ Apply these rules separately to each candidate during
    against parameter types. A parameter `T` takes the argument's static
    type. Match `T[]` against an array element type and `Box<T>` against
    the corresponding argument of the same generic type. Recurse for
-   nested types.
+   nested types. When the parameter is a function signature, match
+   [callable member references](19a-member-references.md) using their
+   callback signatures. For example, `User::age` supplies `int` for `V`
+   in `fn(User): V`. For a bare type parameter, retain the descriptor type.
 3. Every occurrence that supplies a candidate for the same type parameter
    must agree exactly. Inference never searches for a common base class
    or promotes numeric types. Discard candidates with conflicting or
@@ -70,7 +80,7 @@ Apply these rules separately to each candidate during
    the usual argument conversions and check expressions needing context.
 
 The expected result, omitted defaults and constraints supply no inference
-candidates. Neither do `null`, empty array literals or lambdas that need
+candidates. Neither do `null`, empty array literals, [map literals](08a-map-literals.md) or lambdas that need
 a target type. Other arguments can supply the missing context.
 
 ```text
@@ -87,6 +97,18 @@ let ok = new Box<string?>(null);
 
 A parameterless constructor supplies no type information. For example,
 write `new Map<string, int>()` even when the destination has a declared type.
+
+For a [variadic parameter](18-functions-and-calls.md#variadic-parameters-and-spread-arguments),
+match each individual argument against the element type. For a spread,
+match the source array's static element type, even if the array is empty.
+An omitted variadic part supplies no inference candidate.
+
+```text
+fn collect<T>(...values: T): T[] => values;
+let items = [1, 2];
+let more = collect(...items, 3); // int[]
+let empty = collect<int>();      // collect() alone cannot infer T
+```
 
 ## Optional constraints
 

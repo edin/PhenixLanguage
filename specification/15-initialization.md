@@ -22,13 +22,14 @@ without invoking a setter. A computed getter runs when the property is
 read and follows the ordinary accessor rules.
 
 Struct instance fields and properties cannot declare initializers.
-[Static initializers](16-static-members.md) run per type and have no
-access to instance constructor parameters.
+[Module and static initializers](16-static-members.md#compiler-generated-module-initializers)
+run during execution instance startup. They cannot access `self` or
+instance constructor parameters.
 
 ## Field type inference
 
 A `let` or `var` field may omit its type when its declaration initializer
-has an independently inferable type. This also applies to static fields.
+has an independently inferable type. This also applies to static fields and module variables.
 The inferred type is fixed and follows the same visibility and assignment
 rules as an explicit type.
 
@@ -41,7 +42,7 @@ class Settings {
 }
 ```
 
-An untyped `null`, an empty array literal or a contextual `cast(value)`
+An untyped `null`, an empty array literal, a [map literal](08a-map-literals.md) or a contextual `cast(value)`
 cannot supply a field type. A field without a declaration initializer
 requires an explicit type, even when a constructor assigns it. Property
 types and primary constructor parameter types remain explicit.
@@ -102,6 +103,7 @@ the caller receives no instance. See [class construction](12-classes.md#initiali
 | T? | null |
 | [`variant`](05a-variant.md) | null |
 | Struct | Recursive defaults only when every field is defaultable |
+| Core `Property<T, V>` and `Condition<T>` | No default |
 | Non-null reference, including `object` | No default |
 
 Zeroed storage alone is not a valid source-level non-null reference.
@@ -151,4 +153,4 @@ forbidden throughout construction.
 
 ---
 
-[Specification](00-language-design.md) · Previous [14. Properties](14-properties.md) · Next [16. Static members](16-static-members.md)
+[Specification](00-language-design.md) · Previous [14a. Indexers](14a-indexers.md) · Next [16. Static members](16-static-members.md)

@@ -15,7 +15,19 @@ var target: Account? = null;
 - One binding per declaration. Inferred types are fixed; assignment does not change them.
 - [Constants](17-constants.md) require compile-time values. A `let` initializer may run at runtime.
 
+## Module variables
+
+At module scope, `let` and `var` follow [module storage rules](16-static-members.md#storage-and-defaults).
+Their initializers run once per execution instance. Every file in the module
+shares the same binding. A public `var` permits assignment by importing
+modules. Use a public `let` or expose a function to restrict reassignment.
+Unlike a local, a typed module `var` without an initializer receives its
+type default when available.
+
 ## Parameters
+
+The [borrowed parameter proposal](../proposals/borrowed-interfaces.md)
+explores `name: &Interface` for synchronous, non-escaping calls.
 
 Ordinary parameters, including lambda parameters, are mutable local copies.
 The caller can pass either a `let` or a `var`. Reassigning a parameter only
@@ -103,10 +115,13 @@ use self.member, DeclaringType.member, or CurrentModule.member to qualify anothe
 declaration. Reject shadowing visible type/type-parameter names, import aliases,
 and reserved core names.
 
-For header locals span the header/body; foreach bindings span one iteration.
+A three-part `for` initializer local spans the header and body.
+[Collection and range bindings](22-control-flow.md#collection-iteration)
+span one iteration. [Nullable bindings](22-control-flow.md#nullable-bindings)
+are visible only in the successful body.
 [Type bindings](11-conversions-and-type-checks.md#type-bindings) introduce read-only
 locals on the successful path of a condition.
-Switch sections and catch handlers have distinct scopes. Finally cannot see a
+Switch case blocks, expression arms and catch handlers have distinct scopes. Finally cannot see a
 catch's locals. Closures can retain storage beyond lexical scope.
 
 A variable may be read only if assigned on every reachable incoming normal path.

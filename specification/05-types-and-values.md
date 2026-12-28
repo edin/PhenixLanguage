@@ -42,6 +42,10 @@ var number: variant = 100;  // Valid
 inherit from it. Use a [type check or cast](11-conversions-and-type-checks.md#reference-conversions)
 to access the underlying type's members.
 
+[Type expressions](05b-type-expressions.md) produce Core type descriptors.
+[Member references](19a-member-references.md) preserve static member types
+and convert to matching callbacks.
+
 ## Copying values and references
 
 A `variant` preserves the type of its contents. Copying one that holds a
@@ -71,7 +75,8 @@ resources. No collection timing or pause-free execution guarantee is made.
   contain a reference or null. Nullable value types do not become classes.
 - `Account?[]` is an array of nullable accounts; `Account[]?` is a nullable array of
   non-null accounts. `Account?[]?` combines both.
-- Function types are `fn(ParameterTypes): ReturnType`. Group type syntax when
+- [Function types](19-function-values-and-lambdas.md#function-types) use
+  `fn(ParameterTypes): ReturnType`. An omitted result means `void`. Group type syntax when
   needed: `(fn(int): int)?` is a nullable function, whereas `fn(int): int?`
   returns nullable int. `(fn(int): int)[]` is an array of function values.
 - Named generic types use `Box<int>`. Generic arguments are invariant.
@@ -105,16 +110,20 @@ fn debitIfPresent(account: Account?): void {
 
 `left ?? fallback` evaluates left once, evaluates fallback only for null, and
 initially requires T? on the left and a value assignable to non-null T on the right.
-It yields T and associates right-to-left.
+It yields `T` and associates right-to-left. A
+[throw expression](23-exceptions.md#throw-expressions) can replace the
+fallback and leaves the result type `T`.
 
 `receiver?.member` and `receiver?.method(...)` skip the access and call arguments
 for null. A non-void result is nullable without double-wrapping; a void call is
-a statement. Further nullable receivers each need their own ?. Conditional
-assignment, conditional indexing, and conditional function invocation are excluded.
+a statement. [Conditional indexing and invocation](20-operators.md#conditional-access)
+use `items?[index]` and `callback?.(args)`. Each nullable receiver needs
+its own guard. Conditional access cannot be an assignment target.
 
-[Nullable strings](09-strings.md#equality) support content equality. For other
-nullable types, equality supports only null tests. Check or coalesce before
-arithmetic or comparing underlying values. There is no null-forgiving escape.
+[Nullable equality](20-operators.md#equality) follows the underlying
+comparison when both values are present. Check or coalesce before
+arithmetic or ordering. Use [`??=`](20-operators.md#assignment-compound-assignment-and-increment)
+to fill an empty nullable location. There is no null-forgiving escape.
 
 ---
 

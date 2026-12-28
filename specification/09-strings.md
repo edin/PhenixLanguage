@@ -28,7 +28,8 @@ let size = smile.length;   // 2
 ```
 
 A surrogate pair occupies two positions. An embedded NUL counts as one
-unit. Reading and iterating work like a `char[]`. A string exposes no
+unit. [Constant strings](17-constants.md#strings) support compile-time
+length and indexing. Reading and iterating work like a `char[]`. A string exposes no
 writable elements, so `name[0] = 'p';` is a compile-time error even if
 `name` is a `var`. There is no implicit conversion to or from mutable `char[]`.
 
@@ -69,14 +70,14 @@ let e = "A" == "a";                // false
 
 ## Iteration
 
-[`foreach`](22-control-flow.md#foreach) evaluates the string once and
+[`for ... in`](22-control-flow.md#collection-iteration) evaluates the string once and
 visits its code units in increasing index order. The value is a `char`.
 Both the ordinal and the key are the zero-based `int` index.
 
 ```text
 let text = "abc";
 let units = new char[text.length];
-foreach (i, unit in text) {
+for i, unit in text {
     units[i] = unit;
 }
 ```
@@ -89,4 +90,4 @@ See the [proposed string methods](../proposals/standard-library-design.md#string
 
 ---
 
-[Specification](00-language-design.md) · Previous [08. Arrays](08-arrays.md) · Next [10. Generics](10-generics.md)
+[Specification](00-language-design.md) · Previous [08a. Map literals](08a-map-literals.md) · Next [10. Generics](10-generics.md)

@@ -98,4 +98,4 @@ fn increment(value: variant): int {
 
 ---
 
-[Specification](00-language-design.md) · Previous [05. Types and values](05-types-and-values.md) · Next [06. Structs](06-structs.md)
+[Specification](00-language-design.md) · Previous [05. Types and values](05-types-and-values.md) · Next [05b. Type expressions](05b-type-expressions.md)

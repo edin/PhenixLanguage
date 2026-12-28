@@ -169,7 +169,7 @@ permit it.
 
 ## Initialization order
 
-After argument evaluation and type initialization, perform these steps
+After argument evaluation, perform these steps
 for each class in the construction chain.
 
 1. Evaluate base arguments in source order and complete base construction.

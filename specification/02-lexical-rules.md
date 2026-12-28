@@ -9,6 +9,16 @@
 - There are no contextual keywords or preprocessing directives.
 - `field` and `value` are identifiers. [Property accessors](14-properties.md#backing-storage)
   give them local meanings.
+- In [range loops](22-control-flow.md#integer-ranges), `..` and `..=` are
+  distinct tokens. Scan `0..10` as `0`, `..`, `10`. A decimal point
+  requires a following digit.
+- Read `::` as one [member reference](19a-member-references.md) token,
+  including inside interpolation. A single `:` retains its usual meanings.
+- Read `...` as one token for [variadic parameters and spread arguments](18-functions-and-calls.md#variadic-parameters-and-spread-arguments).
+- `??=` is one token. Conditional invocation uses `?.` followed by `(`.
+  In an expression, an adjacent `?[` after a receiver starts conditional
+  indexing. Write `flag ? [1] : [2]` with a space before the array literal.
+  In a type, `T?[]` remains an array of nullable elements.
 - Choose the longest matching operator token. A type parser can consume a shift
   token as closing generic brackets in a type-argument context, including
   [explicit generic calls](10-generics.md#calls-and-construction).
@@ -47,9 +57,9 @@ The following words are reserved.
 ```text
 module import as public internal private protected
 class struct enum interface extends implements abstract virtual override static
-fn mutating constructor property get set self base let var const
-if else while for foreach in switch case default break continue return
-try catch throw finally using new cast is where notnull
+fn operator mutating constructor property get set self base let var const
+if else while for in switch case default break continue return
+try catch throw finally using defer new cast is where notnull
 true false null
 ```
 
@@ -210,7 +220,9 @@ In string text, `${` starts an expression. The matching `}` resumes the text.
 Braces alone and dollar signs outside this sequence are ordinary text.
 Write `$${` to include a literal `${` in any form. This rule applies even
 with `r` because it belongs to interpolation. Decoded escapes and inserted
-values are never scanned again for interpolation.
+values are never scanned again for interpolation. A string literal written
+inside an interpolation expression can contain its own interpolations.
+Each literal uses its own raw prefix and delimiters.
 
 ```text
 let price = "$100";
