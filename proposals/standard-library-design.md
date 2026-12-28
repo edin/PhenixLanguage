@@ -1,60 +1,56 @@
 # Phenix Standard Library Design
 
-Consolidated API proposals, 2026-11-19. This document is separate from the
-[source specification](language-design.md). Library APIs below are **not approved
-language features or implementation requests**. Restatements of agreed language
-semantics and foreach/using protocols remain authoritative in the source specification.
-
-List and Dictionary are explicitly library types, not compiler-recognized collection
-names or prelude entries. Their modules/import paths, implementation strategy, and
-final APIs are undecided. They should use ordinary templates/interfaces, with native
-acceleration only where an explicit host/library contract permits it.
-
-The language foundation is sufficient for further API design. A concrete library
-gap may justify another language discussion; it does not silently add a feature.
-Naming follows the revisitable
-[provisional style](language-design.md#notation-and-naming).
+This document proposes APIs for exceptions, comparisons, strings and collections.
+The [language specification](../specification/00-language-design.md) defines the rules for
+`foreach`, `using` and exception handling.
 
 ## Contents
 
 - [Scope and integration gaps](#scope-and-integration-gaps)
 - [Exception API](#exception-api)
 - [Equality and comparison](#equality-and-comparison)
-- [Dictionary](#dictionary)
+- [Strings](#strings)
+- [Map](#map)
 - [List](#list)
 - [Other library areas](#other-library-areas)
 
 ## Scope and integration gaps
 
-The language recognizes arrays and the five Core iteration/cleanup interfaces.
-Library collections implement those interfaces; ordering, hashing, storage,
-capacity growth, and fail-fast policies are collection contracts.
+Examples assume the relevant imports. `Account` has a parameterless constructor
+and a public `debit(amount: int)` method.
 
-Collection examples assume the library types have been explicitly imported.
-Where a Player is needed, assume a normal class with a parameterless constructor
-and a public damage(amount: int) method. Separate examples are independent.
+`List` and `Map` use ordinary generic types and iteration interfaces.
+Each collection defines its ordering, storage, growth and mutation rules.
+Three questions affect the API.
 
-**Indexer gap:** user-defined indexer declarations/protocols are not in the current
-language subset. Bracket access on List/Dictionary below expresses a desired library
-API, not existing permission for the compiler to special-case their names. Before
-implementing it, choose a general indexer contract/syntax or ordinary get/set APIs.
-The source specification's reference to a typed indexer is not a completed extension
-mechanism. Array indexing is already language-defined.
+- **Indexing.** Arrays and strings have language-defined indexing. The bracket
+  examples below require a general indexer contract or equivalent methods.
+- **Comparison.** Hash keys need consistent equality and hashing. The proposed
+  interfaces require no automatic struct equality or conversion to `object`.
+- **Construction.** Constructors validate arguments at runtime, even for
+  constants. Collections must keep unused storage private so callers never
+  observe uninitialized elements.
 
-**Comparers:** equality/comparison interfaces and adapters below are proposals.
-Neither generated struct equality nor automatic primitive interface implementation/
-boxing is implied. An equality method without compatible hashing is not enough for
-a general hash-key policy.
+### Choosing a collection
 
-**Construction:** library constructor validation is ordinary runtime API behavior.
-It does not gain array-intrinsic compile-time diagnostics merely because an
-argument is a constant. Libraries must preserve non-null element validity without
-exposing unused backing slots.
+| Need | Proposed type |
+| --- | --- |
+| Fixed number of elements | `T[]` |
+| Growable sequence | `List<T>` |
+| Ordered key-value entries with duplicate keys | `Pair<K, V>[]` or `List<Pair<K, V>>` |
+| Lookup by unique key | `Map<K, V>` |
+
+A proposed `Pair<K, V>` is an ordinary struct with `key: K` and `value: V`.
+For example, `Pair<string, int>[]` can contain two entries with the same
+key. Indexing selects an entry by position. A map selects
+a value by key. Use `Pair<string, variant>` when the values genuinely vary
+in type. The [array literal rules](../specification/08-arrays.md#literals-and-inference)
+apply independently of these library proposals.
 
 ## Exception API
 
 The source language requires a Core Exception identity for typed throw/catch and
-the [failure categories](language-design.md#exceptions) needed by its operations.
+the [failure categories](../specification/23-exceptions.md) needed by its operations.
 The following object API and hierarchy are library/core API proposals.
 
 ### Base API
@@ -63,7 +59,7 @@ The following object API and hierarchy are library/core API proposals.
 | --- | --- |
 | constructor(message: string) | One public message constructor; no optional/overloaded constructors initially |
 | message: string | Public getter-only non-null text, set at construction |
-| stack_trace: string | Public getter-only diagnostic text, empty before first throw |
+| stackTrace: string | Public getter-only diagnostic text, empty before first throw |
 
 Exception is concrete and inheritable. User exceptions derive normally; built-in
 subclasses explicitly provide the message constructor because constructors are not
@@ -71,7 +67,7 @@ inherited. Empty messages are allowed; null messages violate the non-null contra
 Catch by type rather than parsing exact message text.
 
 Capture trace on throw, not allocation. Bare rethrow preserves the original trace;
-throw expression starts a new throw-site trace. Script code cannot assign the trace.
+throw expression starts a new throw-site trace. Phenix code cannot assign the trace.
 Include module/callable/source locations when available, but do not freeze textual
 formatting as an API compatibility contract. Host tooling should retain structured
 frames separately.
@@ -79,7 +75,7 @@ frames separately.
 Core Exception represents a guest failure. Native APIs must
 translate intended recoverable failures deliberately. Internal VM invariants,
 invalid module images, fatal host failures, and exhausted host memory/stack do not
-become catchable script exceptions automatically.
+become catchable Phenix exceptions automatically.
 
 ### Hierarchy
 
@@ -100,12 +96,12 @@ Exception
   NotSupportedException
 ```
 
-KeyNotFoundException identifies absent dictionary lookups, not bad array indices.
+`KeyNotFoundException` indicates that a map lookup found no matching key.
 NotSupportedException describes an operation outside an API's supported contract.
 Their prelude/export placement need not match core language-mandated failures.
 
-Defer inner_exception, rich per-type fields, constructor overloads, arbitrary data
-dictionaries, serialization, persistent error codes, and trace mutation. Nullable
+Defer innerException, rich per-type fields, constructor overloads, arbitrary data
+maps, serialization, persistent error codes, and trace mutation. Nullable
 syntax could express Exception? later, but its availability does not approve an
 inner-exception API now. Cleanup still follows finally replacement rules, not
 automatic aggregation.
@@ -120,23 +116,23 @@ implicit imports. Existing == and relational operator semantics stay unchanged.
 ### Intrinsic contracts
 
 ```text
-public interface IEquatable<T> {
+public interface Equatable<T> {
   fn equals(other: T): bool;
 }
 
-public interface IComparable<T> {
-  fn compare_to(other: T): int;
+public interface Comparable<T> {
+  fn compareTo(other: T): int;
 }
 ```
 
 Equals should be reflexive, symmetric, transitive, and stable while compared state
-is unchanged. Compare_to returns negative/zero/positive for before/equivalent/after;
+is unchanged. The method `compareTo` returns negative/zero/positive for before/equivalent/after;
 only sign matters. Ordering should be transitive and reverse sign when arguments
 are reversed. Comparison zero should agree with equality when both describe the
 same logical relation; an algorithm using a coarser ordering must document it.
 
 These are implementer obligations, not compiler-provable laws. Avoid subtraction
-comparisons that can overflow. Parameter nullability follows T: IEquatable<PlayerId>
+comparisons that can overflow. Parameter nullability follows T: Equatable<AccountId>
 does not silently accept null.
 
 ```text
@@ -144,18 +140,18 @@ module Example;
 
 import Core;
 
-class PlayerId implements Core.IEquatable<PlayerId>, Core.IComparable<PlayerId> {
-  public prop value: int { get; }
+class AccountId implements Core.Equatable<AccountId>, Core.Comparable<AccountId> {
+  public property value: int { get; }
 
   public constructor(value: int) {
     self.value = value;
   }
 
-  public fn equals(other: PlayerId): bool {
+  public fn equals(other: AccountId): bool {
     return self.value == other.value;
   }
 
-  public fn compare_to(other: PlayerId): int {
+  public fn compareTo(other: AccountId): int {
     if self.value < other.value {
       return -1;
     }
@@ -167,25 +163,25 @@ class PlayerId implements Core.IEquatable<PlayerId>, Core.IComparable<PlayerId> 
 }
 ```
 
-This logical equality does not change PlayerId reference ==. No universal Object
+This logical equality does not change AccountId reference ==. No universal Object
 base, virtual equals/hash method, reflection comparison, or operator synthesis
 is introduced.
 
 ### External policies
 
 ```text
-public interface IEqualityComparer<T> {
+public interface EqualityComparer<T> {
   fn equals(left: T, right: T): bool;
-  fn get_hash_code(value: T): int;
+  fn getHashCode(value: T): int;
 }
 
-public interface IComparer<T> {
+public interface Comparer<T> {
   fn compare(left: T, right: T): int;
 }
 ```
 
 A comparer class can compare struct values by their fields without requiring that
-struct to implement an interface or be boxed. It can also select an alternate
+struct to implement an interface. It can also select an alternate
 policy, such as case-insensitive string comparison, without changing language
 string equality.
 
@@ -208,26 +204,76 @@ Default adapter proposals:
   uses numeric order. String order is ordinal; char order is unsigned code-unit order.
 - Default class/reference comparison for equality is identity unless an explicit
   policy selects logical equality. No implicit structural user-struct equality.
-- IEquatable alone supplies no hash. A custom hash collection needs an explicit
+- Equatable alone supplies no hash. A custom hash collection needs an explicit
   compatible comparer until an intrinsic hashing/adapter contract is approved.
 
 Factory names, primitive adapters, comparer-aware overloads, and intrinsic-equality
 selection remain open. Do not silently select custom callbacks during reference ==.
 Callbacks may throw; algorithms must document exception guarantees rather than
-silently swallowing errors. Defer non-generic variants, IHashable, automatic
+silently swallowing errors. Defer non-generic variants, Hashable, automatic
 field hashing, and comparer lambda factories.
 
-## Dictionary
+## Strings
 
-Propose Dictionary<K, V> as a mutable invariant reference type.
+These methods follow the [string rules](../specification/09-strings.md).
+All positions and lengths count UTF-16 code units. Searches and replacements
+use ordinal, case-sensitive matching. No method changes its receiver.
+
+### Instance methods
+
+| Signature | Behavior |
+| --- | --- |
+| `isEmpty(): bool` | True when `length == 0`. |
+| `contains(value: string): bool` | True if the text contains `value`. |
+| `startsWith(value: string): bool` | Test the prefix. |
+| `endsWith(value: string): bool` | Test the suffix. |
+| `indexOf(value: string): int` | First matching index, or `-1`. |
+| `lastIndexOf(value: string): int` | Last matching index, or `-1`. |
+| `substring(start: int, length: int): string` | Read `length` units beginning at `start`. |
+| `replace(old: string, value: string): string` | Replace non-overlapping matches from left to right. |
+| `trim(): string` | Remove leading and trailing Unicode whitespace. |
+| `toLower(): string` | Apply locale-independent Unicode lowercase mapping. |
+| `toUpper(): string` | Apply locale-independent Unicode uppercase mapping. |
+| `split(separator: string): string[]` | Split on the entire separator, retaining empty entries. |
+
+An empty search string matches every boundary, including both ends.
+`indexOf("")` returns zero and `lastIndexOf("")` returns the string length.
+An empty `old` or `separator` raises `ArgumentException`.
+
+For `substring`, `start` must be between zero and the string length inclusive.
+The requested length must be nonnegative and fit in the remaining text.
+Invalid arguments raise `ArgumentOutOfRangeException`. A zero-length result
+at the end is valid.
+
+### Static methods
+
+| Signature | Behavior |
+| --- | --- |
+| `string.join(separator: string, values: string[]): string` | Insert the separator between entries. An empty array yields `""`. |
+| `string.isNullOrEmpty(value: string?): bool` | True for null or empty text. |
+| `string.isNullOrWhiteSpace(value: string?): bool` | Also accepts text consisting entirely of Unicode whitespace. |
 
 ```text
-let players = new Dictionary<string, Player>();
-players["hero"] = new Player();
-players.add("enemy", new Player());
+let parts = "a,,b".split(",");             // ["a", "", "b"]
+let joined = string.join("-", parts);      // "a--b"
+let name = "  Phenix ".trim().toLower();   // "phenix"
+let blank = string.isNullOrWhiteSpace(null);  // true
+```
 
-foreach (key => player in players) {
-  player.damage(10);
+The Unicode version for casing and whitespace remains open. Casing can change
+the length of a string. It leaves isolated surrogate code units unchanged.
+
+## Map
+
+`Map<K, V>` is a proposed mutable, invariant reference type with unique keys.
+
+```text
+let accounts = new Map<string, Account>();
+accounts["primary"] = new Account();
+accounts.add("secondary", new Account());
+
+foreach (key => account in accounts) {
+  account.debit(10);
 }
 ```
 
@@ -241,39 +287,39 @@ exception to the separation between language protocols and library types.
   require an explicit library policy decision, not compiler syntax.
 - Integer/bool/enum keys compare by value; string keys use ordinal case-sensitive
   contents. Hashing agrees with equality; layout/hash values are implementation details.
-- V is any storable type, including nullable values/references. Dictionary<K,V>?
+- V is any storable type, including nullable values/references. `Map<K, V>?`
   is nullable collection storage, distinct from nullable V.
-- Assignment/passing shares the dictionary. Keys/values store and return normal
+- Assignment/passing shares the map. Keys/values store and return normal
   copied values or references. No cloning, variance, or implicit key text conversion.
-- The dictionary starts empty; non-null values need no invented defaults.
-- A future explicit IEqualityComparer<K> policy may broaden key support, but not
+- The map starts empty; non-null values need no invented defaults.
+- A future explicit EqualityComparer<K> policy may broaden key support, but not
   implicitly or merely because a key has an equals method.
 
-### Dictionary API
+### Map API
 
 | Operation | Proposed behavior |
 | --- | --- |
-| dictionary.count | Read-only int |
-| dictionary[key] | Stored value; absent key raises KeyNotFoundException |
-| dictionary[key] = value | Insert or replace |
-| dictionary.add(key, value) | Insert only; duplicate raises ArgumentException; void |
-| dictionary.contains_key(key) | Bool presence |
-| dictionary.remove(key) | Bool whether an entry was removed |
-| dictionary.clear() | Remove all; void |
+| `map.count` | Read-only int |
+| `map[key]` | Stored value; absent key raises KeyNotFoundException |
+| `map[key] = value` | Insert or replace |
+| `map.add(key, value)` | Insert only; duplicate raises ArgumentException; void |
+| `map.containsKey(key)` | Bool presence |
+| `map.remove(key)` | Bool whether an entry was removed |
+| `map.clear()` | Remove all; void |
 
 Use ordinary argument/store conversions. Nullable stored null differs from absence.
 Compound index assignment first reads and therefore fails on an absent key.
 Evaluate receiver/key/value once under the language's eventual indexer rules.
-Struct reads copy; mutate a local and assign back instead of writing a field
-through a struct-valued lookup.
+A struct lookup returns a copy. Field writes and mutating calls on the result
+are errors. Modify a local copy and assign it back.
 
-Defer try_get_value while output/tuple/lookup-result APIs remain undecided, plus
+Defer tryGetValue while output/tuple/lookup-result APIs remain undecided, plus
 literals, initializers, views, capacity tuning, and custom comparer constructors.
 Count beyond int raises OverflowException; real memory exhaustion is a host failure.
 
-### Dictionary iteration
+### Map iteration
 
-Implement IKeyedEnumerable<K,V> and ordinary IEnumerable<V>. Cursors implement the
+Implement `KeyedEnumerable<K, V>`, which extends `Enumerable<V>`. Cursors implement the
 Core cleanup protocol; in-memory disposal may simply invalidate a cursor.
 
 Propose insertion-order traversal. Replacement preserves position; removal/re-add
@@ -294,13 +340,13 @@ for such failures require a later API/implementation decision.
 Propose List<T> as a growable invariant reference collection.
 
 ```text
-let scores = new List<int>();
-scores.add(10);
-scores.add(20);
-scores[0] += 5;
+let values = new List<int>();
+values.add(10);
+values.add(20);
+values[0] += 5;
 
-foreach (i, score in scores) {
-  // i is the position; score is a copied int.
+foreach (i, value in values) {
+  // i is the position; value is a copied int.
 }
 ```
 
@@ -310,11 +356,11 @@ foreach (i, score in scores) {
   new List<T>(capacity: 16) reserves storage, not entries. Negative capacity raises
   ArgumentOutOfRangeException; it is ordinary library validation.
 - Non-null elements need no defaults because no uninitialized entry is exposed.
-  List<Player?> permits null entries; List<Player>? permits an absent list.
+  List<Account?> permits null entries; List<Account>? permits an absent list.
 - Assignment shares the list. Entries copy values/references normally. Buffer growth
   never clones referred objects. Backing arrays/addresses/growth factors are private.
-- Indexed struct reads return copies. Direct nested writes are rejected; method
-  calls use defensive copies. Read-modify-assign to retain changes.
+- Indexed struct reads return copies. Direct nested writes and mutating calls
+  on the result are errors. Modify a local copy and assign it back.
 - Trace live entries for GC and remove stale roots from unused/removed storage.
   List is not implicitly convertible to an array or a covariant list type.
 
@@ -327,16 +373,16 @@ foreach (i, score in scores) {
 | list[index] = value | Replace without extending |
 | list.add(value) | Append; void |
 | list.insert(index, value) | Insert at 0..count inclusive; shift entries; void |
-| list.remove_at(index) | Remove existing entry and shift later entries; void |
+| list.removeAt(index) | Remove existing entry and shift later entries; void |
 | list.clear() | Remove all; void |
 | list.contains(value) | Bool presence where equality is supported |
-| list.index_of(value) | First matching index or -1 where equality is supported |
+| list.indexOf(value) | First matching index or -1 where equality is supported |
 | list.remove(value) | Remove first match; bool success where equality is supported |
-| list.to_array() | New fully initialized T[] with normal element copies |
+| list.toArray() | New fully initialized T[] with normal element copies |
 
 Indices are int and otherwise require 0 <= index < count. Invalid index operations
 do not mutate the list. Growth beyond int count raises OverflowException.
-To_array copies references/values, not deep objects.
+The `toArray` method makes a shallow copy.
 
 Bracket syntax remains conditional on a general indexer design. Equality search
 needs a defined built-in/default adapter or a future explicit comparer overload.
@@ -345,7 +391,7 @@ Same-type list == uses normal class identity.
 
 ### List iteration
 
-Implement IKeyedEnumerable<int,T> and ordinary IEnumerable<T>. Keys/ordinals are
+Implement `KeyedEnumerable<int, T>`, which extends `Enumerable<T>`. Keys/ordinals are
 zero-based positions, shifting after insert/remove rather than stable IDs.
 Visit entries in index order with fresh per-iteration bindings.
 
@@ -354,25 +400,20 @@ replacement/nonempty clear. Missing removal/empty clear do not invalidate.
 Object member mutation is not a list entry replacement. Aliases obey the same rules.
 Break and finally follow the Core protocol.
 
-Use an intentional indexed for loop or to_array snapshot when changing membership
+Use an intentional indexed for loop or toArray snapshot when changing membership
 during traversal. For reevaluates written count/index expressions; no implicit snapshot.
 
 Defer List-targeted literals, range APIs, sorting, capacity inspection/tuning,
 spans/slices, concurrency, and automatic collection conversions. Array literals
-continue to infer arrays. From_array, comparer-aware search, and sorting signatures
+continue to infer arrays. The `fromArray` API, comparer-aware search, and sorting signatures
 need their own API decisions.
 
 ## Other library areas
 
-The Core library roadmap (VM repository, `core-library-roadmap.md`) compares the D and C#
-targets and proposes a delivery order with cross-VM examples.
+Future proposals may cover parsing, text builders, formatting, math, I/O,
+resource management, iteration and callbacks.
 
-Future work can cover text parsing/builders/custom formatting, math/game value types,
-I/O, resource adapters, iteration adapters, callback subscription systems, and
-engine APIs. No event keyword, async machinery, special container syntax, additional
-primitive widths, or native ABI declarations are implied.
-
-The language already defines interpolation behavior and the primitive/enum
-to_string contract; formatter algorithms belong in core library/runtime code.
-General float notation, encoding isolated surrogates, module layout, and host resource
-lifetimes still need concrete contracts before implementation.
+The [language specification](../specification/21-interpolation-and-formatting.md)
+defines interpolation and primitive and enum `toString` behavior. Open questions
+include floating-point notation, Unicode encoding, module organization and
+resource lifetimes.

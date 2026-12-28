@@ -1,13 +1,7 @@
-# Phenix language design
+# Phenix
 
-Phenix is a statically typed scripting language for games and embedded applications.
-Source files use `.phx`.
+Phenix is a statically typed programming language.
 
-- [Language specification](specification/language-design.md) describes intended behavior.
-- [Standard library design](specification/standard-library-design.md) collects proposed APIs.
-
-Use `proposals/` for proposed changes, `decisions/` for agreed outcomes and
-`examples/` for sample programs.
-
-This initial snapshot comes from the VM workspace. Implementation notes refer
-to that repository. The two copies are maintained independently.
+- [Language specification](specification/00-language-design.md) covers syntax, types and behavior.
+- [Standard library proposal](proposals/standard-library-design.md) describes proposed APIs.
+- [Open questions](specification/28-open-decisions.md) lists decisions still under discussion.
